@@ -18,6 +18,8 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   /** 413 — the upload is larger than the server accepts; `details.maxBytes` says how large. */
   | 'PAYLOAD_TOO_LARGE'
+  /** 409 — the thing to create already exists (e.g. a user id that is taken). */
+  | 'CONFLICT'
   | 'VERSION_MISMATCH'
   | 'INTERNAL_ERROR';
 
