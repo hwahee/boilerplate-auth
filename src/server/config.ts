@@ -87,6 +87,14 @@ const configValidator = toValidator(
      * Unset: file URLs point at this server itself.
      */
     cdnBaseUrl: s.optional(s.url()),
+    /**
+     * Ory Hydra, the OIDC provider this member server fronts (CLAUDE.md):
+     * its public URL (the issuer browsers are sent to) and its admin URL
+     * (reached only from src/server/identity/hydra.ts). Both or neither;
+     * neither means the member pages work on their own, with no services.
+     */
+    hydraPublicUrl: s.optional(s.url()),
+    hydraAdminUrl: s.optional(s.url()),
   }),
 );
 
@@ -178,6 +186,8 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
       : undefined,
     uploadMaxBytes: numberOrUndefined(env.UPLOAD_MAX_BYTES),
     cdnBaseUrl: valueOrUndefined(env.CDN_BASE_URL),
+    hydraPublicUrl: valueOrUndefined(env.HYDRA_PUBLIC_URL),
+    hydraAdminUrl: valueOrUndefined(env.HYDRA_ADMIN_URL),
   });
 
   if (config.dbDriver === 'postgres' && !config.databaseUrl) {
@@ -185,6 +195,9 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
   }
   if (config.pubsubDriver === 'redis' && !config.redisUrl) {
     throw new Error('REDIS_URL is required when PUBSUB_DRIVER=redis');
+  }
+  if ((config.hydraPublicUrl === undefined) !== (config.hydraAdminUrl === undefined)) {
+    throw new Error('HYDRA_PUBLIC_URL and HYDRA_ADMIN_URL are set together or not at all');
   }
   if (config.authDriver === 'dev' && config.appEnv === 'production') {
     // Anyone who knows a user id could sign in as that user.
