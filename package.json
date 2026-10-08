@@ -27,6 +27,8 @@
     "chat:load": "bun run scripts/chat-load.ts",
     "storage:gdrive-setup": "bun run scripts/gdrive-setup.ts",
     "sftp:setup": "bun run scripts/sftp-setup.ts",
+    "hydra:up": "docker compose --profile hydra up -d hydra",
+    "services:register": "bun run scripts/register-services.ts",
     "prepare": "husky && bun scripts/git-setup.ts"
   },
   "lint-staged": {
