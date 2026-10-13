@@ -30,24 +30,9 @@ const configValidator = toValidator(
     shutdownDrainMs: s._default(s.int().check(s.gte(0), s.lte(60_000)), 3000),
     /**
      * How requests sign in: `none` = no sign-in at all (/api/auth is not
-     * mounted), `oidc` = through the member server, which signs members in
-     * for every service with OpenID Connect (CLAUDE.md).
+     * mounted), `dev` = by user id alone, no password — never in production.
      */
-    authDriver: s._default(s.enum(['none', 'oidc']), 'none'),
-    /** Present exactly when AUTH_DRIVER=oidc (see .env.example). */
-    oidc: s.optional(
-      s.object({
-        /** The member server's issuer; its discovery document says the rest. */
-        issuer: s.url(),
-        /** This service's id at the member server: its subdomain, and its cookies' suffix. */
-        clientId: s.string().check(s.minLength(1), s.maxLength(63), s.regex(/^[a-z0-9-]+$/)),
-        clientSecret: s.string().check(s.minLength(1)),
-        /** Where browsers reach this service; the sign-in callback lives under it. */
-        publicUrl: s.url(),
-        /** Signs the session cookie. Long and random, and never committed. */
-        sessionSecret: s.string().check(s.minLength(32)),
-      }),
-    ),
+    authDriver: s._default(s.enum(['none', 'dev']), 'none'),
     /**
      * Where uploaded bytes live (src/server/storage): a directory on this
      * machine, an S3(-compatible) bucket, a Google Drive folder, a directory
@@ -116,15 +101,6 @@ function valueOrUndefined(value: string | undefined): string | undefined {
   return value === '' ? undefined : value;
 }
 
-/** What AUTH_DRIVER=oidc needs; values must match this service's entry on the member server. */
-const OIDC_ENV = [
-  'OIDC_ISSUER',
-  'OIDC_CLIENT_ID',
-  'OIDC_CLIENT_SECRET',
-  'PUBLIC_URL',
-  'SESSION_SECRET',
-] as const;
-
 /** What each STORAGE_DRIVER needs besides itself. */
 const S3_ENV = ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
 const SFTP_ENV = [
@@ -149,13 +125,6 @@ function requireEnv(env: Env, names: readonly string[], when: string): void {
 }
 
 export function loadServerConfig(env: Env = process.env): ServerConfig {
-  if (env.AUTH_DRIVER === 'dev') {
-    throw new Error(
-      'AUTH_DRIVER=dev was removed: members sign in through the member server (AUTH_DRIVER=oidc). See docs/upgrade-guides/2026-10-oidc-sign-in.md',
-    );
-  }
-  const oidc = env.AUTH_DRIVER === 'oidc';
-  if (oidc) requireEnv(env, OIDC_ENV, 'AUTH_DRIVER=oidc');
   const s3 = env.STORAGE_DRIVER === 's3';
   if (s3) requireEnv(env, S3_ENV, 'STORAGE_DRIVER=s3');
   const gdrive = env.STORAGE_DRIVER === 'gdrive';
@@ -177,15 +146,6 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
     serverRole: env.SERVER_ROLE,
     shutdownDrainMs: numberOrUndefined(env.SHUTDOWN_DRAIN_MS),
     authDriver: env.AUTH_DRIVER,
-    oidc: oidc
-      ? {
-          issuer: env.OIDC_ISSUER,
-          clientId: env.OIDC_CLIENT_ID,
-          clientSecret: env.OIDC_CLIENT_SECRET,
-          publicUrl: env.PUBLIC_URL,
-          sessionSecret: env.SESSION_SECRET,
-        }
-      : undefined,
     storageDriver: env.STORAGE_DRIVER,
     storageLocalDir: valueOrUndefined(env.STORAGE_LOCAL_DIR),
     s3: s3
@@ -225,6 +185,10 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
   }
   if (config.pubsubDriver === 'redis' && !config.redisUrl) {
     throw new Error('REDIS_URL is required when PUBSUB_DRIVER=redis');
+  }
+  if (config.authDriver === 'dev' && config.appEnv === 'production') {
+    // Anyone who knows a user id could sign in as that user.
+    throw new Error('AUTH_DRIVER=dev must never run with APP_ENV=production');
   }
   if (config.storageDriver === 'local' && !config.storageLocalDir) {
     // Outside local the working directory is the build output (`dist/`),

@@ -16,7 +16,6 @@ import { LocaleProvider, useI18n } from './i18n/locale-context';
 import { DesignSystemPage } from './pages/design-system-page';
 import { HomePage } from './pages/home-page';
 import { NotFoundPage } from './pages/not-found-page';
-import { SignInFailedPage } from './pages/sign-in-failed-page';
 import { TESTID } from './testing/testids';
 import { ThemeProvider } from './theme/theme-context';
 import { BrandLogo, brandClass } from './ui/brand-logo';
@@ -109,7 +108,6 @@ function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage />} />
         <Route path="/design-system" element={<DesignSystemPage />} />
-        <Route path="/sign-in-failed" element={<SignInFailedPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
 
