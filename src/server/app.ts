@@ -39,7 +39,7 @@ export function buildApp(container: Container, state: AppState) {
       '/api/chat/rooms/:roomId/messages': chatMessageRoutes(container, deps),
       '/api/files': fileCollectionRoutes(container, deps),
       '/api/files/:id': fileItemRoutes(container, deps),
-      ...(container.config.authDriver === 'oidc' ? authRoutes(container, deps) : {}),
+      ...(container.config.authDriver === 'dev' ? authRoutes(container, deps) : {}),
       /** Unknown API paths/methods → JSON 404, never the SPA's index.html. */
       '/api/*': apiFallbackRoutes(deps),
       /**
