@@ -6,6 +6,9 @@
     "src/client/ui/overlay/declarative.ts",
     "src/client/pages/home-page.tsx",
     "src/client/pages/design-system-page.tsx",
+    "src/client/auth/account-controls.tsx",
+    "src/client/ui/footer.tsx",
+    "src/client/ui/theme-toggle.tsx",
     "src/**/*.test.{ts,tsx}",
     "scripts/*.ts"
   ],
