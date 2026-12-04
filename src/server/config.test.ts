@@ -9,9 +9,9 @@ describe('loadServerConfig — AUTH_DRIVER', () => {
 
   test('dev is allowed outside production', () => {
     for (const appEnv of ['local', 'development']) {
-      expect(
-        loadServerConfig({ APP_ENV: appEnv, DB_DRIVER: 'memory', AUTH_DRIVER: 'dev' }).authDriver,
-      ).toBe('dev');
+      // Outside local, STORAGE_DRIVER=local would need a directory; memory keeps this test on auth.
+      const env = { APP_ENV: appEnv, DB_DRIVER: 'memory', STORAGE_DRIVER: 'memory' };
+      expect(loadServerConfig({ ...env, AUTH_DRIVER: 'dev' }).authDriver).toBe('dev');
     }
   });
 

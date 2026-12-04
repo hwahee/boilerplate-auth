@@ -1,4 +1,4 @@
--- 0005_files: uploaded files
+-- 0006_files: uploaded files
 --
 -- One row per upload. The bytes are not here: they live in the blob store
 -- (STORAGE_DRIVER — a local directory, S3, Google Drive) under storage_ref.

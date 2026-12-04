@@ -8,7 +8,6 @@ import type { ApiErrorBody } from '@shared/api/errors';
 import type { StoredFile } from '@shared/domain/file';
 
 import { buildApp, type SocketData } from '../app';
-import { memberCookie, startFakeIssuer } from '../auth/fake-issuer';
 import { loadServerConfig, type ServerConfig } from '../config';
 import { createContainer, type Container } from '../container';
 import { silentLogger } from '../lib/log';
@@ -16,8 +15,6 @@ import { silentLogger } from '../lib/log';
 const MAX_BYTES = 2048;
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
-const issuer = startFakeIssuer();
-let config: ServerConfig;
 let container: Container;
 let server: Bun.Server<SocketData>;
 let baseUrl: string;
@@ -37,21 +34,34 @@ function boot(serverConfig: ServerConfig) {
   };
 }
 
-beforeAll(() => {
-  config = issuer.config({
-    APP_ENV: 'local',
-    STORAGE_DRIVER: 'memory',
-    UPLOAD_MAX_BYTES: String(MAX_BYTES),
+/** Signs a member up (AUTH_DRIVER=dev: id alone) and returns their session cookie. */
+async function signUp(userId: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/api/auth/sign-up`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ userId, displayName: userId }),
   });
-  ({ container, server, baseUrl } = boot(config));
-  alice = memberCookie(config, { userId: 'alice' });
-  bob = memberCookie(config, { userId: 'bob' });
+  expect(response.status).toBe(201);
+  return (response.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+}
+
+beforeAll(async () => {
+  ({ container, server, baseUrl } = boot(
+    loadServerConfig({
+      APP_ENV: 'local',
+      DB_DRIVER: 'memory',
+      AUTH_DRIVER: 'dev',
+      STORAGE_DRIVER: 'memory',
+      UPLOAD_MAX_BYTES: String(MAX_BYTES),
+    }),
+  ));
+  alice = await signUp('alice');
+  bob = await signUp('bob');
 });
 
 afterAll(async () => {
   await server.stop(true);
   await container.dispose();
-  await issuer.stop();
 });
 
 function upload(
