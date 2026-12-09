@@ -12,12 +12,14 @@ import type { LoginResumption, LogoutRequestInfo } from '@shared/domain/user';
 import type { HydraClient } from '../identity/hydra';
 import { NotFoundError } from '../lib/errors';
 import type { MembershipRepository, UserRepository } from '../repositories/types';
+import type { ProfilePictureService } from './profile-picture-service';
 
 interface IdentityServiceDeps {
   /** `null` when no Hydra is configured: the flows below then answer 404. */
   hydra: HydraClient | null;
   users: UserRepository;
   memberships: MembershipRepository;
+  pictures: Pick<ProfilePictureService, 'claimFor'>;
 }
 
 /**
@@ -75,15 +77,21 @@ export class IdentityService {
 
   /**
    * No consent screen: the services are our own, and may know who signed in.
-   * The nickname rides in the id_token as the standard `name` claim.
+   * The id_token carries the standard `name` (the nickname) and `picture`
+   * claims — the picture this service shows for the member: its own when
+   * they set one, else theirs (profile-picture-service.ts).
    */
   async consent(challenge: string): Promise<string> {
     const request = await this.hydra().getConsentRequest(challenge);
     const user = await this.deps.users.findById(request.subject);
+    const picture = await this.deps.pictures.claimFor(request.subject, request.clientId);
     return this.hydra().acceptConsent(challenge, {
       scope: request.requestedScope,
       audience: request.requestedAudience,
-      idToken: { name: user?.displayName ?? request.subject },
+      idToken: {
+        name: user?.displayName ?? request.subject,
+        ...(picture === null ? {} : { picture }),
+      },
     });
   }
 

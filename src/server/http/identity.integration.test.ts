@@ -120,7 +120,12 @@ describe('a service sends someone to sign in', () => {
     );
     expect(status).toBe(302);
     expect(headers.get('location')).toStartWith(FAKE_HYDRA_URL);
-    expect(hydra.answers.get(consentChallenge)).toMatchObject({ idToken: { name: 'Bob' } });
+    const { idToken } = hydra.answers.get(consentChallenge) as {
+      idToken: Record<string, string>;
+    };
+    expect(idToken.name).toBe('Bob');
+    // Bob's default picture, as an address a service can load (PUBLIC_URL).
+    expect(idToken.picture).toMatch(/^http:\/\/localhost:\d+\/avatars\/[a-z0-9-]+\.png$/);
 
     expect((await call('GET', '/api/auth/consent')).status).toBe(400);
   });

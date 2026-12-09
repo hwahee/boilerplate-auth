@@ -10,15 +10,17 @@ import {
   loginResumeValidator,
   loginValidator,
   logoutValidator,
+  setPictureValidator,
   signUpValidator,
   type SignInResult,
   type User,
 } from '@shared/domain/user';
 
-import { clearSessionCookie, setSessionCookie } from '../auth/session';
+import { clearSessionCookie, setSessionCookie, type Caller } from '../auth/session';
 import type { Container } from '../container';
 import { apiRoute, json, type HttpDeps } from '../http/respond';
 import { ValidationError } from '@shared/validation';
+import { UnauthorizedError } from '../lib/errors';
 
 /** Plain-path routes (no `:params`), so their requests type as `BunRequest<string>`. */
 type AuthRoutes = Record<
@@ -38,6 +40,12 @@ function queryParam(req: Request, name: string): string {
     throw new ValidationError([{ path: name, message: 'Required', code: 'required' }]);
   }
   return value;
+}
+
+/** The signed-in member's id; a guest gets 401. */
+function memberId(caller: Caller): string {
+  if (caller.kind !== 'member') throw new UnauthorizedError();
+  return caller.userId;
 }
 
 /** A JSON body that may also be absent (an empty POST reads as `{}`). */
@@ -161,6 +169,37 @@ export function authRoutes(container: Container, deps: HttpDeps): AuthRoutes {
               .authService()
               .currentUser(caller.kind === 'member' ? caller.userId : undefined),
           ),
+      },
+      deps,
+    ),
+
+    '/api/auth/me/pictures': apiRoute<'/api/auth/me/pictures'>(
+      {
+        /** GET → ProfilePictures (the member's own, and each joined service's) | 401 */
+        GET: async (_req, { caller }) =>
+          json(await container.profilePictureService().picturesOf(memberId(caller))),
+      },
+      deps,
+    ),
+
+    '/api/auth/me/picture': apiRoute<'/api/auth/me/picture'>(
+      {
+        /**
+         * PUT {service?, preset} | {service?, fileId} → ProfilePictures. Without
+         * `service`, the member's own picture. 403 for someone else's upload,
+         * 400 for one that is not an image, 404 for a service not joined.
+         */
+        PUT: async (req, { caller }) => {
+          const userId = memberId(caller);
+          const input = setPictureValidator.parse(await req.json());
+          return json(await container.profilePictureService().set(userId, input));
+        },
+        /** DELETE ?service= → ProfilePictures: the service shows the member's own picture again. */
+        DELETE: async (req, { caller }) => {
+          const userId = memberId(caller);
+          const service = queryParam(req, 'service');
+          return json(await container.profilePictureService().clear(userId, service));
+        },
       },
       deps,
     ),

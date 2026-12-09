@@ -10,6 +10,7 @@
 import {
   detectContentType,
   fileExtension,
+  isInlineImage,
   type FilePurpose,
   type StoredFile,
 } from '@shared/domain/file';
@@ -112,6 +113,30 @@ export class FileService {
     }
     if (!(await this.deps.files.deleteById(id))) throw new NotFoundError('file', id);
     await this.discard(file.storageRef);
+  }
+
+  /**
+   * Where an upload is loaded from, or `null` when there is no such file (it
+   * was deleted). For pages that keep a file's id rather than its address.
+   */
+  async urlOf(id: string): Promise<string | null> {
+    const file = UUID.test(id) ? await this.deps.files.findById(id) : null;
+    return file ? this.describe(file).url : null;
+  }
+
+  /**
+   * Checks that `id` is an image `ownerId` uploaded — what may become their
+   * profile picture. Throws NotFoundError, ForbiddenError (someone else's),
+   * or ValidationError (not an image a browser shows in place).
+   */
+  async requireOwnImage(id: string, ownerId: string): Promise<void> {
+    const file = await this.find(id);
+    if (file.ownerId !== ownerId) throw new ForbiddenError();
+    if (!isInlineImage(file.contentType)) {
+      throw new ValidationError([
+        { path: 'fileId', message: 'The file is not an image', code: 'invalid_type' },
+      ]);
+    }
   }
 
   private async find(id: string): Promise<FileRecord> {

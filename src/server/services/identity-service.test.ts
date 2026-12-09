@@ -11,6 +11,12 @@ import {
 } from '../repositories/memory';
 import { IdentityService } from './identity-service';
 
+/** The picture claim as a stub: which member, for which service. */
+const pictures = {
+  claimFor: (userId: string, service: string) =>
+    Promise.resolve(`https://auth.test/${userId}/${service}.png`),
+};
+
 let store: MemoryStore;
 let hydra: ReturnType<typeof createFakeHydra>;
 let service: IdentityService;
@@ -23,16 +29,19 @@ beforeEach(async () => {
     hydra,
     users,
     memberships: createMemoryMembershipRepository(store),
+    pictures,
   });
   await users.insert({
     id: 'alice',
     displayName: 'Alice',
     bio: null,
+    picture: 'preset:fox',
     createdAt: nowUtc(),
   });
 });
 
-const servicesOf = (userId: string) => createMemoryMembershipRepository(store).servicesOf(userId);
+const servicesOf = async (userId: string) =>
+  (await createMemoryMembershipRepository(store).listOf(userId)).map(({ service }) => service);
 
 describe('IdentityService — login', () => {
   test('someone Hydra remembers goes straight back, joining the service', async () => {
@@ -89,14 +98,27 @@ describe('IdentityService — login', () => {
 });
 
 describe('IdentityService — consent and logout', () => {
-  test('consent is granted as asked, with the nickname as the name claim', async () => {
-    const challenge = hydra.startConsent('alice', ['openid', 'profile']);
+  test("consent is granted as asked, with the nickname and the service's picture as claims", async () => {
+    const challenge = hydra.startConsent('alice', ['openid', 'profile'], 'todo-app');
     await service.consent(challenge);
     expect(hydra.answers.get(challenge)).toEqual({
       scope: ['openid', 'profile'],
       audience: [],
-      idToken: { name: 'Alice' },
+      idToken: { name: 'Alice', picture: 'https://auth.test/alice/todo-app.png' },
     });
+  });
+
+  test('without an absolute picture address the picture claim is left out', async () => {
+    const alone = new IdentityService({
+      hydra,
+      users: createMemoryUserRepository(store),
+      memberships: createMemoryMembershipRepository(store),
+      pictures: { claimFor: () => Promise.resolve(null) },
+    });
+    const challenge = hydra.startConsent('alice');
+    await alone.consent(challenge);
+    expect(hydra.answers.get(challenge)).toMatchObject({ idToken: { name: 'Alice' } });
+    expect(hydra.answers.get(challenge)).not.toHaveProperty('idToken.picture');
   });
 
   test('the logout request names who is signing out, and whether it was confirmed here', async () => {
@@ -142,6 +164,7 @@ describe('IdentityService — consent and logout', () => {
       hydra: null,
       users: createMemoryUserRepository(store),
       memberships: createMemoryMembershipRepository(store),
+      pictures,
     });
     await expect(alone.resumeLogin('login-1')).rejects.toBeInstanceOf(NotFoundError);
     expect(alone.confirmedLogoutUrl()).toBe('/logged-out');

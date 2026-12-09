@@ -12,8 +12,6 @@
  */
 import type { ChatMessage, ChatRoom } from '@shared/domain/chat';
 import type { Todo, TodoListQuery } from '@shared/domain/todo';
-import type { User } from '@shared/domain/user';
-
 import type {
   AuditLogEntry,
   AuditLogRepository,
@@ -24,7 +22,9 @@ import type {
   FileRepository,
   TodoRepository,
   MembershipRepository,
+  PictureRef,
   UnitOfWork,
+  UserRecord,
   UserRepository,
 } from './types';
 
@@ -33,9 +33,12 @@ type MemoryTables = Omit<MemoryStore, 'snapshot' | 'restore'>;
 
 export class MemoryStore {
   todos = new Map<string, Todo>();
-  users = new Map<string, User>();
+  users = new Map<string, UserRecord>();
   /** `${userId}\u0000${service}` → when they joined, in join order. */
-  memberships = new Map<string, { userId: string; service: string; joinedAt: string }>();
+  memberships = new Map<
+    string,
+    { userId: string; service: string; joinedAt: string; picture: PictureRef | null }
+  >();
   auditLogs: AuditLogEntry[] = [];
   chatRooms = new Map<string, { room: ChatRoom; lastSeq: number }>();
   /** Per room, in `seq` order. */
@@ -126,17 +129,28 @@ export function createMemoryMembershipRepository(store: MemoryStore): Membership
     async ensure(userId, service) {
       const key = `${userId}\u0000${service}`;
       if (!store.memberships.has(key)) {
-        store.memberships.set(key, { userId, service, joinedAt: new Date().toISOString() });
+        store.memberships.set(key, {
+          userId,
+          service,
+          joinedAt: new Date().toISOString(),
+          picture: null,
+        });
       }
       return Promise.resolve();
     },
 
-    async servicesOf(userId) {
+    async listOf(userId) {
       return Promise.resolve(
         [...store.memberships.values()]
           .filter((membership) => membership.userId === userId)
-          .map((membership) => membership.service),
+          .map(({ service, picture }) => ({ service, picture })),
       );
+    },
+
+    async setPicture(userId, service, picture) {
+      const membership = store.memberships.get(`${userId}\u0000${service}`);
+      if (membership) membership.picture = picture;
+      return Promise.resolve(membership !== undefined);
     },
   };
 }
@@ -152,6 +166,12 @@ export function createMemoryUserRepository(store: MemoryStore): UserRepository {
       if (store.users.has(user.id)) return Promise.resolve(false);
       store.users.set(user.id, { ...user });
       return Promise.resolve(true);
+    },
+
+    async setPicture(id, picture) {
+      const user = store.users.get(id);
+      if (user) user.picture = picture;
+      return Promise.resolve(user !== undefined);
     },
   };
 }

@@ -54,10 +54,29 @@ export interface TodoRepository {
   deleteById(id: string, session?: DbSession): Promise<boolean>;
 }
 
+/**
+ * A profile picture as stored (migrations/0007): `preset:{name}` for a
+ * default picture, `file:{uuid}` for an uploaded image.
+ */
+export type PictureRef = `preset:${string}` | `file:${string}`;
+
+/** A member as stored: the shared `User`, with its picture as a reference rather than an address. */
+export interface UserRecord extends Omit<User, 'pictureUrl'> {
+  picture: PictureRef;
+}
+
 export interface UserRepository {
-  findById(id: string, session?: DbSession): Promise<User | null>;
+  findById(id: string, session?: DbSession): Promise<UserRecord | null>;
   /** Returns `false` (and writes nothing) when the id is already taken. */
-  insert(user: User, session?: DbSession): Promise<boolean>;
+  insert(user: UserRecord, session?: DbSession): Promise<boolean>;
+  /** Sets the member's own picture; returns `false` when there is no such member. */
+  setPicture(id: string, picture: PictureRef, session?: DbSession): Promise<boolean>;
+}
+
+/** A service a member has joined, and its own picture for them (`null`: the member's own). */
+export interface Membership {
+  service: string;
+  picture: PictureRef | null;
 }
 
 /** Which services a member has joined (first sign-in to a service records it). */
@@ -65,7 +84,14 @@ export interface MembershipRepository {
   /** Records `userId` joining `service`; a no-op when already recorded. */
   ensure(userId: string, service: string, session?: DbSession): Promise<void>;
   /** The services a member has joined, oldest first. */
-  servicesOf(userId: string, session?: DbSession): Promise<string[]>;
+  listOf(userId: string, session?: DbSession): Promise<Membership[]>;
+  /** Sets one service's picture for the member; returns `false` when they have not joined it. */
+  setPicture(
+    userId: string,
+    service: string,
+    picture: PictureRef | null,
+    session?: DbSession,
+  ): Promise<boolean>;
 }
 
 export interface ChatRoomRepository {
