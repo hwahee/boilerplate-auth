@@ -69,14 +69,8 @@ export interface UserRepository {
   findById(id: string, session?: DbSession): Promise<UserRecord | null>;
   /** Returns `false` (and writes nothing) when the id is already taken. */
   insert(user: UserRecord, session?: DbSession): Promise<boolean>;
-  /** Sets the member's own picture; returns `false` when there is no such member. */
+  /** Sets the member's picture; returns `false` when there is no such member. */
   setPicture(id: string, picture: PictureRef, session?: DbSession): Promise<boolean>;
-}
-
-/** A service a member has joined, and its own picture for them (`null`: the member's own). */
-export interface Membership {
-  service: string;
-  picture: PictureRef | null;
 }
 
 /** Which services a member has joined (first sign-in to a service records it). */
@@ -84,14 +78,7 @@ export interface MembershipRepository {
   /** Records `userId` joining `service`; a no-op when already recorded. */
   ensure(userId: string, service: string, session?: DbSession): Promise<void>;
   /** The services a member has joined, oldest first. */
-  listOf(userId: string, session?: DbSession): Promise<Membership[]>;
-  /** Sets one service's picture for the member; returns `false` when they have not joined it. */
-  setPicture(
-    userId: string,
-    service: string,
-    picture: PictureRef | null,
-    session?: DbSession,
-  ): Promise<boolean>;
+  servicesOf(userId: string, session?: DbSession): Promise<string[]>;
 }
 
 export interface ChatRoomRepository {

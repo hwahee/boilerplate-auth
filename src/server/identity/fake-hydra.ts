@@ -17,8 +17,8 @@ interface FakeHydra extends HydraClient {
     rememberedAs?: string;
     requestUrl?: string;
   }): string;
-  /** Hydra asks whether `subject` may be shared with the service `clientId`. */
-  startConsent(subject: string, requestedScope?: string[], clientId?: string): string;
+  /** Hydra asks whether `subject` may be shared with the service. */
+  startConsent(subject: string, requestedScope?: string[]): string;
   /** Someone started signing out; `requestUrl` is the logout URL as requested. */
   startLogout(options: { subject: string | null; requestUrl?: string }): string;
   /** What each challenge was answered with. */
@@ -70,9 +70,9 @@ export function createFakeHydra(): FakeHydra {
       });
       return challenge;
     },
-    startConsent(subject, requestedScope = ['openid', 'profile'], clientId = 'todo-app') {
+    startConsent(subject, requestedScope = ['openid', 'profile']) {
       const challenge = `consent-${++next}`;
-      consents.set(challenge, { subject, clientId, requestedScope, requestedAudience: [] });
+      consents.set(challenge, { subject, requestedScope, requestedAudience: [] });
       return challenge;
     },
     startLogout({ subject, requestUrl = `${FAKE_HYDRA_URL}/oauth2/sessions/logout` }) {

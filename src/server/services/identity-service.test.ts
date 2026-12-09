@@ -11,10 +11,9 @@ import {
 } from '../repositories/memory';
 import { IdentityService } from './identity-service';
 
-/** The picture claim as a stub: which member, for which service. */
+/** The picture claim as a stub: whose picture it is. */
 const pictures = {
-  claimFor: (userId: string, service: string) =>
-    Promise.resolve(`https://auth.test/${userId}/${service}.png`),
+  claimFor: (userId: string) => Promise.resolve(`https://auth.test/${userId}.png`),
 };
 
 let store: MemoryStore;
@@ -40,8 +39,7 @@ beforeEach(async () => {
   });
 });
 
-const servicesOf = async (userId: string) =>
-  (await createMemoryMembershipRepository(store).listOf(userId)).map(({ service }) => service);
+const servicesOf = (userId: string) => createMemoryMembershipRepository(store).servicesOf(userId);
 
 describe('IdentityService — login', () => {
   test('someone Hydra remembers goes straight back, joining the service', async () => {
@@ -98,13 +96,13 @@ describe('IdentityService — login', () => {
 });
 
 describe('IdentityService — consent and logout', () => {
-  test("consent is granted as asked, with the nickname and the service's picture as claims", async () => {
-    const challenge = hydra.startConsent('alice', ['openid', 'profile'], 'todo-app');
+  test('consent is granted as asked, with the nickname and the picture as claims', async () => {
+    const challenge = hydra.startConsent('alice', ['openid', 'profile']);
     await service.consent(challenge);
     expect(hydra.answers.get(challenge)).toEqual({
       scope: ['openid', 'profile'],
       audience: [],
-      idToken: { name: 'Alice', picture: 'https://auth.test/alice/todo-app.png' },
+      idToken: { name: 'Alice', picture: 'https://auth.test/alice.png' },
     });
   });
 

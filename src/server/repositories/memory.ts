@@ -22,7 +22,6 @@ import type {
   FileRepository,
   TodoRepository,
   MembershipRepository,
-  PictureRef,
   UnitOfWork,
   UserRecord,
   UserRepository,
@@ -35,10 +34,7 @@ export class MemoryStore {
   todos = new Map<string, Todo>();
   users = new Map<string, UserRecord>();
   /** `${userId}\u0000${service}` → when they joined, in join order. */
-  memberships = new Map<
-    string,
-    { userId: string; service: string; joinedAt: string; picture: PictureRef | null }
-  >();
+  memberships = new Map<string, { userId: string; service: string; joinedAt: string }>();
   auditLogs: AuditLogEntry[] = [];
   chatRooms = new Map<string, { room: ChatRoom; lastSeq: number }>();
   /** Per room, in `seq` order. */
@@ -129,28 +125,17 @@ export function createMemoryMembershipRepository(store: MemoryStore): Membership
     async ensure(userId, service) {
       const key = `${userId}\u0000${service}`;
       if (!store.memberships.has(key)) {
-        store.memberships.set(key, {
-          userId,
-          service,
-          joinedAt: new Date().toISOString(),
-          picture: null,
-        });
+        store.memberships.set(key, { userId, service, joinedAt: new Date().toISOString() });
       }
       return Promise.resolve();
     },
 
-    async listOf(userId) {
+    async servicesOf(userId) {
       return Promise.resolve(
         [...store.memberships.values()]
           .filter((membership) => membership.userId === userId)
-          .map(({ service, picture }) => ({ service, picture })),
+          .map((membership) => membership.service),
       );
-    },
-
-    async setPicture(userId, service, picture) {
-      const membership = store.memberships.get(`${userId}\u0000${service}`);
-      if (membership) membership.picture = picture;
-      return Promise.resolve(membership !== undefined);
     },
   };
 }

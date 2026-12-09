@@ -54,7 +54,7 @@ export function AccountPage() {
           testId={TESTID.account.user}
         />
         {me.data.bio === null ? null : <p className="auth-page__bio">{me.data.bio}</p>}
-        <ProfilePictures />
+        <ProfilePictures pictureUrl={me.data.pictureUrl} />
         <div className="auth-page__actions">
           <Button to="/logout" variant="secondary" testId={TESTID.account.signOut}>
             <LogOut aria-hidden size="1em" />

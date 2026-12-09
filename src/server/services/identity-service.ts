@@ -78,13 +78,12 @@ export class IdentityService {
   /**
    * No consent screen: the services are our own, and may know who signed in.
    * The id_token carries the standard `name` (the nickname) and `picture`
-   * claims — the picture this service shows for the member: its own when
-   * they set one, else theirs (profile-picture-service.ts).
+   * claims (profile-picture-service.ts).
    */
   async consent(challenge: string): Promise<string> {
     const request = await this.hydra().getConsentRequest(challenge);
     const user = await this.deps.users.findById(request.subject);
-    const picture = await this.deps.pictures.claimFor(request.subject, request.clientId);
+    const picture = await this.deps.pictures.claimFor(request.subject);
     return this.hydra().acceptConsent(challenge, {
       scope: request.requestedScope,
       audience: request.requestedAudience,

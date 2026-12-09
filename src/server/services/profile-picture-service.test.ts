@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 
+import { avatarPresetPath, isAvatarPreset } from '@shared/domain/avatar-presets';
 import { nowUtc } from '@shared/time';
 import { ValidationError } from '@shared/validation';
 
-import { ForbiddenError, NotFoundError } from '../lib/errors';
+import { ForbiddenError, UnauthorizedError } from '../lib/errors';
 import { silentLogger } from '../lib/log';
 import {
   createMemoryFileRepository,
-  createMemoryMembershipRepository,
   createMemoryUserRepository,
   MemoryStore,
 } from '../repositories/memory';
@@ -25,7 +25,6 @@ let pictures: ProfilePictureService;
 function makePictures(publicUrl: string | undefined) {
   return new ProfilePictureService({
     users: createMemoryUserRepository(store),
-    memberships: createMemoryMembershipRepository(store),
     files,
     config: { publicUrl },
     log: silentLogger,
@@ -51,43 +50,55 @@ beforeEach(async () => {
     picture: 'preset:fox',
     createdAt: nowUtc(),
   });
-  const memberships = createMemoryMembershipRepository(store);
-  await memberships.ensure('alice', 'todo');
-  await memberships.ensure('alice', 'chat');
 });
 
 describe('ProfilePictureService — reading', () => {
-  test('the member’s own picture, and every joined service on it until it has its own', async () => {
-    expect(await pictures.picturesOf('alice')).toEqual({
-      default: { preset: 'fox', url: '/avatars/fox.png' },
-      services: [
-        { id: 'todo', picture: null },
-        { id: 'chat', picture: null },
-      ],
-    });
+  test('a default picture is served from this server', async () => {
+    expect(await pictures.urlOf('preset:fox')).toBe('/avatars/fox.png');
   });
 
-  test('the claim is the service’s own picture, else the member’s, as an absolute address', async () => {
-    await pictures.set('alice', { service: 'todo', preset: 'koala' });
-    expect(await pictures.claimFor('alice', 'todo')).toBe('https://auth.test/avatars/koala.png');
-    expect(await pictures.claimFor('alice', 'chat')).toBe('https://auth.test/avatars/fox.png');
-    expect(await pictures.claimFor('alice', 'never-joined')).toBe(
-      'https://auth.test/avatars/fox.png',
-    );
+  test('the claim is the member’s picture as an absolute address', async () => {
+    expect(await pictures.claimFor('alice')).toBe('https://auth.test/avatars/fox.png');
   });
 
   test('no claim without a way to make the address absolute, or without a member', async () => {
-    expect(await makePictures(undefined).claimFor('alice', 'todo')).toBeNull();
-    expect(await pictures.claimFor('ghost', 'todo')).toBeNull();
+    expect(await makePictures(undefined).claimFor('alice')).toBeNull();
+    expect(await pictures.claimFor('ghost')).toBeNull();
+  });
+
+  test('a picture that can no longer be shown falls back to a default one, the same every time', async () => {
+    const urls = await Promise.all(
+      ['preset:no-such-animal', `file:${crypto.randomUUID()}`, `file:${crypto.randomUUID()}`].map(
+        (ref) => pictures.urlOf(ref as `preset:${string}`),
+      ),
+    );
+    for (const url of urls) {
+      expect(isAvatarPreset(url.replace(/^\/avatars\/(.+)\.png$/, '$1'))).toBe(true);
+    }
+    expect(await pictures.urlOf('preset:no-such-animal')).toBe(urls[0] ?? '');
+  });
+
+  test('those fallbacks are spread over the default pictures, not one fixed picture', async () => {
+    const urls = new Set(
+      await Promise.all(
+        Array.from({ length: 40 }, () => pictures.urlOf(`file:${crypto.randomUUID()}`)),
+      ),
+    );
+    expect(urls.size).toBeGreaterThan(10);
   });
 });
 
 describe('ProfilePictureService — changing', () => {
+  test('a default picture becomes the member’s picture', async () => {
+    await pictures.set('alice', { preset: 'koala' });
+    expect(await pictures.claimFor('alice')).toBe(`https://auth.test${avatarPresetPath('koala')}`);
+  });
+
   test('an upload of the member’s own becomes their picture, at its file address', async () => {
     const id = await uploadAs('alice');
-    const result = await pictures.set('alice', { fileId: id });
-    expect(result.default).toEqual({ fileId: id, url: `/files/${id}.png` });
-    expect(await pictures.claimFor('alice', 'todo')).toBe(`https://auth.test/files/${id}.png`);
+    await pictures.set('alice', { fileId: id });
+    expect(store.users.get('alice')?.picture).toBe(`file:${id}`);
+    expect(await pictures.claimFor('alice')).toBe(`https://auth.test/files/${id}.png`);
   });
 
   test('someone else’s upload is forbidden, a file that is not an image is invalid', async () => {
@@ -100,28 +111,19 @@ describe('ProfilePictureService — changing', () => {
     expect(store.users.get('alice')?.picture).toBe('preset:fox');
   });
 
-  test('a service the member has not joined is not found', async () => {
-    await expect(
-      pictures.set('alice', { service: 'never-joined', preset: 'koala' }),
-    ).rejects.toBeInstanceOf(NotFoundError);
-    await expect(pictures.clear('alice', 'never-joined')).rejects.toBeInstanceOf(NotFoundError);
+  test('no member, no picture', async () => {
+    await expect(pictures.set('ghost', { preset: 'koala' })).rejects.toBeInstanceOf(
+      UnauthorizedError,
+    );
   });
 
-  test('clearing a service’s picture puts it back on the member’s own', async () => {
-    await pictures.set('alice', { service: 'todo', preset: 'koala' });
-    const result = await pictures.clear('alice', 'todo');
-    expect(result.services).toContainEqual({ id: 'todo', picture: null });
-  });
-
-  test('a replaced upload is deleted, unless it is still used elsewhere', async () => {
+  test('a replaced upload is deleted; setting the same one again keeps it', async () => {
     const id = await uploadAs('alice');
     await pictures.set('alice', { fileId: id });
-    await pictures.set('alice', { service: 'todo', fileId: id });
+    await pictures.set('alice', { fileId: id });
+    expect(store.files.has(id)).toBe(true);
 
     await pictures.set('alice', { preset: 'koala' });
-    expect(store.files.has(id)).toBe(true); // still todo's picture
-
-    await pictures.clear('alice', 'todo');
     expect(store.files.has(id)).toBe(false);
   });
 
@@ -129,6 +131,6 @@ describe('ProfilePictureService — changing', () => {
     const id = await uploadAs('alice');
     await pictures.set('alice', { fileId: id });
     await files.delete(id, { kind: 'member', userId: 'alice' });
-    expect((await pictures.picturesOf('alice')).default.url).toStartWith('/avatars/');
+    expect(await pictures.claimFor('alice')).toStartWith('https://auth.test/avatars/');
   });
 });

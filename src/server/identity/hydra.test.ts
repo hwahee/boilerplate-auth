@@ -115,10 +115,9 @@ describe('login', () => {
 
 describe('consent', () => {
   test('reads what was asked; missing lists are empty', async () => {
-    reply.body = { subject: 'alice', client: { client_id: 'todo' }, requested_scope: ['openid'] };
+    reply.body = { subject: 'alice', requested_scope: ['openid'] };
     expect(await hydra.getConsentRequest('c1')).toEqual({
       subject: 'alice',
-      clientId: 'todo',
       requestedScope: ['openid'],
       requestedAudience: [],
     });

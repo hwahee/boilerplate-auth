@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 
-import type { ProfilePictures, User } from '@shared/domain/user';
+import type { User } from '@shared/domain/user';
 
 import { buildApp, type SocketData } from '../app';
 import { loadServerConfig } from '../config';
@@ -99,6 +99,13 @@ describe('default pictures', () => {
     expect(response.headers.get('cache-control')).toBe('public, max-age=86400');
   });
 
+  test('the picture a member signs up with is picked at random', async () => {
+    const urls = new Set<string>();
+    for (let i = 0; i < 20; i++) urls.add((await me(await signUp(`random-${i}`))).pictureUrl);
+    // 20 picks from the whole list all landing on one picture: (1/159)^19.
+    expect(urls.size).toBeGreaterThan(1);
+  });
+
   test('only names on the list are served', async () => {
     for (const path of [
       '/avatars/not-a-picture.png',
@@ -114,7 +121,7 @@ describe('PUT /api/auth/me/picture', () => {
   test('a default picture, then an upload, become the member’s picture', async () => {
     const preset = await setPicture(alice, { preset: 'koala' });
     expect(preset.status).toBe(200);
-    expect(((await preset.json()) as ProfilePictures).default.url).toBe('/avatars/koala.png');
+    expect(((await preset.json()) as User).pictureUrl).toBe('/avatars/koala.png');
     expect((await me(alice)).pictureUrl).toBe('/avatars/koala.png');
 
     const id = await upload(alice);
@@ -122,7 +129,7 @@ describe('PUT /api/auth/me/picture', () => {
     expect((await setPicture(alice, { fileId: id })).status).toBe(200);
     expect((await me(alice)).pictureUrl).toBe(`/files/${id}.png`);
 
-    // Replaced and used nowhere else: the upload is deleted.
+    // Replaced: the upload is deleted.
     expect((await setPicture(alice, { preset: 'fox' })).status).toBe(200);
     expect((await fetch(`${baseUrl}/files/${id}.png`)).status).toBe(404);
   });
@@ -133,26 +140,12 @@ describe('PUT /api/auth/me/picture', () => {
     expect((await setPicture(alice, { fileId: await upload(alice, text) })).status).toBe(400);
   });
 
-  test('a malformed body is 400, a service not joined 404, a guest 401', async () => {
+  test('a malformed body is 400, a guest 401', async () => {
     expect((await setPicture(alice, { preset: 'no-such-picture' })).status).toBe(400);
     expect((await setPicture(alice, { preset: 'fox', fileId: crypto.randomUUID() })).status).toBe(
       400,
     );
-    expect((await setPicture(alice, { service: 'never-joined', preset: 'fox' })).status).toBe(404);
+    expect((await setPicture(alice, { service: 'todo', preset: 'fox' })).status).toBe(400);
     expect((await setPicture(null, { preset: 'fox' })).status).toBe(401);
-  });
-});
-
-describe('GET /api/auth/me/pictures and DELETE /api/auth/me/picture', () => {
-  test('the member’s pictures; clearing a service not joined is 404', async () => {
-    const response = await fetch(`${baseUrl}/api/auth/me/pictures`, { headers: { cookie: bob } });
-    expect(response.status).toBe(200);
-    expect(((await response.json()) as ProfilePictures).services).toEqual([]);
-
-    const cleared = await fetch(`${baseUrl}/api/auth/me/picture?service=never-joined`, {
-      method: 'DELETE',
-      headers: { cookie: bob },
-    });
-    expect(cleared.status).toBe(404);
   });
 });

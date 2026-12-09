@@ -29,8 +29,6 @@ export interface LoginRequest {
 
 export interface ConsentRequest {
   subject: string;
-  /** The service asking (its OAuth client id). */
-  clientId: string;
   requestedScope: string[];
   requestedAudience: string[];
 }
@@ -139,13 +137,11 @@ export function createHydraClient(
     async getConsentRequest(challenge) {
       const request = await call<{
         subject: string;
-        client: { client_id: string };
         requested_scope?: string[];
         requested_access_token_audience?: string[];
       }>('consent', admin('consent', 'consent_challenge', challenge));
       return {
         subject: request.subject,
-        clientId: request.client.client_id,
         requestedScope: request.requested_scope ?? [],
         requestedAudience: request.requested_access_token_audience ?? [],
       };

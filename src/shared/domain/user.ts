@@ -18,9 +18,9 @@ export interface User {
   /** Self-introduction; `null` when the member left it out. */
   bio: string | null;
   /**
-   * The member's own profile picture (not a service's override): where to
-   * load it from, a path on this server or an absolute URL. Always present —
-   * a member who never chose one has the default picture assigned at sign-up.
+   * The member's profile picture: where to load it from, a path on this
+   * server or an absolute URL. Always present — a member who never chose one
+   * has the default picture assigned at random at sign-up.
    */
   pictureUrl: string;
   /** UTC — converted to the viewer's time zone only at the client boundary. */
@@ -92,32 +92,14 @@ export interface SignInResult {
 /** Where a profile picture comes from: a default picture, or an image the member uploaded. */
 export type PictureSource = { preset: AvatarPreset } | { fileId: string };
 
-/** A profile picture: where it comes from, and where to load it. */
-export type ProfilePicture = PictureSource & { url: string };
-
-/** What `GET /api/auth/me/pictures` answers. */
-export interface ProfilePictures {
-  /** The picture every service shows unless it has its own. */
-  default: ProfilePicture;
-  /** The services the member has joined, oldest first; `picture: null` shows the default. */
-  services: { id: string; picture: ProfilePicture | null }[];
-}
-
 /**
- * Body of `PUT /api/auth/me/picture`: a default picture or an uploaded image
- * (`POST /api/files`, by its id), for one service — or, without `service`,
- * the member's own picture every other service shows.
+ * Body of `PUT /api/auth/me/picture`: a default picture, or an image the
+ * member uploaded (`POST /api/files` with purpose `profile-pictures`, by its id).
  */
 export const setPictureValidator = toValidator(
   s.union([
-    s.strictObject({
-      service: s.optional(s.string().check(s.minLength(1), s.maxLength(100))),
-      preset: s.enum(AVATAR_PRESETS),
-    }),
-    s.strictObject({
-      service: s.optional(s.string().check(s.minLength(1), s.maxLength(100))),
-      fileId: s.uuid(),
-    }),
+    s.strictObject({ preset: s.enum(AVATAR_PRESETS) }),
+    s.strictObject({ fileId: s.uuid() }),
   ]),
 );
 export type SetPictureInput = Infer<typeof setPictureValidator>;

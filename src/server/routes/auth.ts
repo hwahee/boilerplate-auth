@@ -173,32 +173,17 @@ export function authRoutes(container: Container, deps: HttpDeps): AuthRoutes {
       deps,
     ),
 
-    '/api/auth/me/pictures': apiRoute<'/api/auth/me/pictures'>(
-      {
-        /** GET → ProfilePictures (the member's own, and each joined service's) | 401 */
-        GET: async (_req, { caller }) =>
-          json(await container.profilePictureService().picturesOf(memberId(caller))),
-      },
-      deps,
-    ),
-
     '/api/auth/me/picture': apiRoute<'/api/auth/me/picture'>(
       {
         /**
-         * PUT {service?, preset} | {service?, fileId} → ProfilePictures. Without
-         * `service`, the member's own picture. 403 for someone else's upload,
-         * 400 for one that is not an image, 404 for a service not joined.
+         * PUT {preset} | {fileId} → User, with its new pictureUrl. 403 for
+         * someone else's upload, 400 for one that is not an image.
          */
         PUT: async (req, { caller }) => {
           const userId = memberId(caller);
           const input = setPictureValidator.parse(await req.json());
-          return json(await container.profilePictureService().set(userId, input));
-        },
-        /** DELETE ?service= → ProfilePictures: the service shows the member's own picture again. */
-        DELETE: async (req, { caller }) => {
-          const userId = memberId(caller);
-          const service = queryParam(req, 'service');
-          return json(await container.profilePictureService().clear(userId, service));
+          await container.profilePictureService().set(userId, input);
+          return json(await container.authService().currentUser(userId));
         },
       },
       deps,

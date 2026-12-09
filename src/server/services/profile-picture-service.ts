@@ -1,40 +1,47 @@
 /**
- * Profile pictures — a member's own, and each service's own for them.
+ * A member's profile picture.
  *
- * A member always has a picture of their own: sign-up assigns a default one
+ * A member always has one: sign-up assigns a default picture
  * (@shared/domain/avatar-presets), and they can pick another default or one
- * of their uploads. A service they have joined can have its own picture for
- * them instead. Services learn which through the standard `picture` claim
- * (identity-service.ts): that service's own picture, else the member's.
+ * of their uploads. Every service shows the same picture, learned through the
+ * standard `picture` claim (identity-service.ts).
  *
  * Stored as a reference (`preset:{name}` / `file:{uuid}`, migrations/0007),
  * turned into an address only on the way out — so moving the files behind a
  * CDN, or renaming this server, changes no row.
  */
-import { AVATAR_PRESETS, avatarPresetPath, isAvatarPreset } from '@shared/domain/avatar-presets';
-import type {
-  PictureSource,
-  ProfilePicture,
-  ProfilePictures,
-  SetPictureInput,
-} from '@shared/domain/user';
+import {
+  AVATAR_PRESETS,
+  type AvatarPreset,
+  avatarPresetPath,
+  isAvatarPreset,
+} from '@shared/domain/avatar-presets';
+import type { PictureSource } from '@shared/domain/user';
 
 import type { ServerConfig } from '../config';
-import { NotFoundError, UnauthorizedError } from '../lib/errors';
+import { UnauthorizedError } from '../lib/errors';
 import type { Logger } from '../lib/log';
-import type { MembershipRepository, PictureRef, UserRepository } from '../repositories/types';
+import type { PictureRef, UserRepository } from '../repositories/types';
 import type { FileService } from './file-service';
 
 interface ProfilePictureServiceDeps {
   users: UserRepository;
-  memberships: MembershipRepository;
   files: FileService;
   config: Pick<ServerConfig, 'publicUrl'>;
   log: Logger;
 }
 
-/** Shown in place of an uploaded picture whose file is gone. */
-const MISSING_FILE_FALLBACK = AVATAR_PRESETS[0];
+/**
+ * The default picture shown in place of one that can no longer be shown (a
+ * deleted upload, a default picture taken out of the list). Picked at random
+ * like sign-up's, but from the reference itself, so it stays the same on
+ * every load.
+ */
+function fallbackFor(ref: PictureRef): AvatarPreset {
+  let hash = 0;
+  for (const char of ref) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
+  return AVATAR_PRESETS[hash % AVATAR_PRESETS.length]!;
+}
 
 function toPictureRef(source: PictureSource): PictureRef {
   return 'preset' in source ? `preset:${source.preset}` : `file:${source.fileId}`;
@@ -43,7 +50,7 @@ function toPictureRef(source: PictureSource): PictureRef {
 function sourceOf(ref: PictureRef): PictureSource {
   const [kind, value = ''] = ref.split(':', 2) as [string, string | undefined];
   if (kind === 'file') return { fileId: value };
-  return { preset: isAvatarPreset(value) ? value : MISSING_FILE_FALLBACK };
+  return { preset: isAvatarPreset(value) ? value : fallbackFor(ref) };
 }
 
 export class ProfilePictureService {
@@ -51,108 +58,51 @@ export class ProfilePictureService {
 
   /** Where a picture is loaded from: a path on this server, or the CDN's address. */
   async urlOf(ref: PictureRef): Promise<string> {
-    return (await this.describe(ref)).url;
+    const source = sourceOf(ref);
+    if ('preset' in source) return avatarPresetPath(source.preset);
+    // A file deleted through DELETE /api/files: a default picture rather than nothing.
+    return (await this.deps.files.urlOf(source.fileId)) ?? avatarPresetPath(fallbackFor(ref));
   }
 
   /**
-   * The member's picture for `service` as an absolute address — the
-   * `picture` claim. `null` when there is no member, or no PUBLIC_URL to
-   * make a path absolute with (then the claim is left out).
+   * The member's picture as an absolute address — the `picture` claim.
+   * `null` when there is no member, or no PUBLIC_URL to make a path absolute
+   * with (then the claim is left out).
    */
-  async claimFor(userId: string, service: string): Promise<string | null> {
+  async claimFor(userId: string): Promise<string | null> {
     const user = await this.deps.users.findById(userId);
     if (!user) return null;
-    const own = (await this.deps.memberships.listOf(userId)).find(
-      (membership) => membership.service === service,
-    )?.picture;
-    const url = await this.urlOf(own ?? user.picture);
-    const base = this.deps.config.publicUrl;
+    const url = await this.urlOf(user.picture);
     if (URL.canParse(url)) return url;
+    const base = this.deps.config.publicUrl;
     return base === undefined ? null : new URL(url, base).href;
   }
 
-  /** The member's own picture and each joined service's. */
-  async picturesOf(userId: string): Promise<ProfilePictures> {
+  /**
+   * Sets the member's picture: a default one, or an image they uploaded
+   * (ForbiddenError for someone else's, ValidationError for one that is not
+   * an image). The upload it replaces is deleted.
+   */
+  async set(userId: string, source: PictureSource): Promise<void> {
+    if ('fileId' in source) await this.deps.files.requireOwnImage(source.fileId, userId);
     const user = await this.deps.users.findById(userId);
     if (!user) throw new UnauthorizedError();
-    const memberships = await this.deps.memberships.listOf(userId);
-    return {
-      default: await this.describe(user.picture),
-      services: await Promise.all(
-        memberships.map(async ({ service, picture }) => ({
-          id: service,
-          picture: picture === null ? null : await this.describe(picture),
-        })),
-      ),
-    };
-  }
-
-  /**
-   * Sets the member's own picture, or — with `service` — that service's.
-   * An upload must be the member's own image. Throws NotFoundError for a
-   * service they have not joined.
-   */
-  async set(userId: string, input: SetPictureInput): Promise<ProfilePictures> {
-    const { service, ...source } = input;
-    if ('fileId' in source) await this.deps.files.requireOwnImage(source.fileId, userId);
     const ref = toPictureRef(source);
-    const replaced = await this.refsOf(userId);
-    const written =
-      service === undefined
-        ? await this.deps.users.setPicture(userId, ref)
-        : await this.deps.memberships.setPicture(userId, service, ref);
-    if (!written) {
-      if (service === undefined) throw new UnauthorizedError();
-      throw new NotFoundError('service', service);
-    }
-    await this.discardUnused(userId, replaced);
-    return this.picturesOf(userId);
+    if (!(await this.deps.users.setPicture(userId, ref))) throw new UnauthorizedError();
+    if (user.picture !== ref) await this.discard(userId, user.picture);
   }
 
-  /** Puts `service` back on the member's own picture. */
-  async clear(userId: string, service: string): Promise<ProfilePictures> {
-    const replaced = await this.refsOf(userId);
-    if (!(await this.deps.memberships.setPicture(userId, service, null))) {
-      throw new NotFoundError('service', service);
-    }
-    await this.discardUnused(userId, replaced);
-    return this.picturesOf(userId);
-  }
-
-  private async describe(ref: PictureRef): Promise<ProfilePicture> {
-    const source = sourceOf(ref);
-    if ('preset' in source) return { ...source, url: avatarPresetPath(source.preset) };
-    const url = await this.deps.files.urlOf(source.fileId);
-    if (url !== null) return { ...source, url };
-    // Deleted through DELETE /api/files: show a default picture rather than nothing.
-    return { preset: MISSING_FILE_FALLBACK, url: avatarPresetPath(MISSING_FILE_FALLBACK) };
-  }
-
-  /** Every picture the member uses anywhere. */
-  private async refsOf(userId: string): Promise<Set<PictureRef>> {
-    const user = await this.deps.users.findById(userId);
-    const memberships = await this.deps.memberships.listOf(userId);
-    const refs = memberships.flatMap(({ picture }) => (picture === null ? [] : [picture]));
-    return new Set(user ? [user.picture, ...refs] : refs);
-  }
-
-  /**
-   * Deletes the uploads among `before` the member no longer uses anywhere —
-   * best effort: a leftover file is wasted space, not a failed request.
-   */
-  private async discardUnused(userId: string, before: Set<PictureRef>): Promise<void> {
-    const now = await this.refsOf(userId);
-    for (const ref of before) {
-      const source = sourceOf(ref);
-      if (now.has(ref) || !('fileId' in source)) continue;
-      try {
-        await this.deps.files.delete(source.fileId, { kind: 'member', userId });
-      } catch (error) {
-        this.deps.log.warn('could not delete a replaced profile picture', {
-          fileId: source.fileId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
+  /** Deletes a replaced upload — best effort: a leftover file is wasted space, not a failed request. */
+  private async discard(userId: string, replaced: PictureRef): Promise<void> {
+    const source = sourceOf(replaced);
+    if (!('fileId' in source)) return;
+    try {
+      await this.deps.files.delete(source.fileId, { kind: 'member', userId });
+    } catch (error) {
+      this.deps.log.warn('could not delete a replaced profile picture', {
+        fileId: source.fileId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
 }

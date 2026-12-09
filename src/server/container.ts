@@ -223,7 +223,6 @@ export function createContainer(
     () =>
       new ProfilePictureService({
         users: userRepository(),
-        memberships: membershipRepository(),
         files: fileService(),
         config,
         log,

@@ -17,7 +17,6 @@ import type {
   DbSession,
   FileRecord,
   FileRepository,
-  Membership,
   MembershipRepository,
   PictureRef,
   TodoRepository,
@@ -144,24 +143,12 @@ export function createPostgresMembershipRepository(db: PostgresDb): MembershipRe
       `;
     },
 
-    async listOf(userId, session) {
-      const sql = sessionSql(db, session);
-      const rows = await sql<Membership[]>`
-        SELECT service, picture FROM memberships
-        WHERE user_id = ${userId}
-        ORDER BY joined_at, service
-      `;
-      return rows.map(({ service, picture }) => ({ service, picture }));
-    },
-
-    async setPicture(userId, service, picture, session) {
+    async servicesOf(userId, session) {
       const sql = sessionSql(db, session);
       const rows = await sql<{ service: string }[]>`
-        UPDATE memberships SET picture = ${picture}
-        WHERE user_id = ${userId} AND service = ${service}
-        RETURNING service
+        SELECT service FROM memberships WHERE user_id = ${userId} ORDER BY joined_at, service
       `;
-      return rows.length > 0;
+      return rows.map((row) => row.service);
     },
   };
 }
