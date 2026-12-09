@@ -78,6 +78,15 @@ export const TESTID = {
     signUp: 'account.sign-up',
     user: 'account.user',
     signOut: 'account.sign-out',
+    /** The profile pictures section; a slot is `default` (the member's own) or a service id. */
+    pictures: 'account.pictures',
+    pictureError: 'account.picture.error',
+    picture: (slot: string) => `account.picture.${slot}`,
+    pickPreset: (slot: string) => `account.picture.${slot}.pick`,
+    preset: (slot: string, preset: string) => `account.picture.${slot}.preset.${preset}`,
+    upload: (slot: string) => `account.picture.${slot}.upload`,
+    uploadInput: (slot: string) => `account.picture.${slot}.upload-input`,
+    useOwn: (slot: string) => `account.picture.${slot}.use-own`,
   },
   todos: {
     page: 'todos.page',

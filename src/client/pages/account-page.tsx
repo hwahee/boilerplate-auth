@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 
 import { useCaller, useMe } from '../api/queries';
 import { AuthCard, MemberIdentity } from '../auth/auth-card';
+import { ProfilePictures } from '../auth/profile-pictures';
 import { useI18n } from '../i18n/locale-context';
 import { TESTID } from '../testing/testids';
 import { Alert } from '../ui/alert';
@@ -49,9 +50,11 @@ export function AccountPage() {
         <MemberIdentity
           name={me.data.displayName}
           userId={me.data.id}
+          pictureUrl={me.data.pictureUrl}
           testId={TESTID.account.user}
         />
         {me.data.bio === null ? null : <p className="auth-page__bio">{me.data.bio}</p>}
+        <ProfilePictures />
         <div className="auth-page__actions">
           <Button to="/logout" variant="secondary" testId={TESTID.account.signOut}>
             <LogOut aria-hidden size="1em" />

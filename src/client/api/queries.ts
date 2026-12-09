@@ -7,7 +7,13 @@
  */
 import type { Page } from '@shared/api/pagination';
 import type { Todo, TodoStatus } from '@shared/domain/todo';
-import type { SignInResult, SignUpInput, User } from '@shared/domain/user';
+import type {
+  ProfilePictures,
+  SetPictureInput,
+  SignInResult,
+  SignUpInput,
+  User,
+} from '@shared/domain/user';
 import {
   keepPreviousData,
   useMutation,
@@ -28,6 +34,7 @@ const todoKeys = {
 
 export const authKeys = {
   me: ['auth', 'me'] as const,
+  pictures: ['auth', 'me', 'pictures'] as const,
 };
 
 /**
@@ -117,6 +124,33 @@ export function useLogoutRequest(logoutChallenge: string | null) {
     enabled: logoutChallenge !== null,
     staleTime: Infinity,
   });
+}
+
+/** The member's profile pictures: their own and each joined service's. */
+export function useProfilePictures() {
+  return useQuery({ queryKey: authKeys.pictures, queryFn: () => authApi.pictures() });
+}
+
+/** Changing a picture answers with all of them; `me` carries the member's own, so it refetches. */
+function usePictureMutation<T>(mutationFn: (input: T) => Promise<ProfilePictures>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn,
+    onSuccess: async (pictures) => {
+      queryClient.setQueryData(authKeys.pictures, pictures);
+      await queryClient.invalidateQueries({ queryKey: authKeys.me, exact: true });
+    },
+  });
+}
+
+/** Sets the member's own picture, or one service's. */
+export function useSetPicture() {
+  return usePictureMutation((input: SetPictureInput) => authApi.setPicture(input));
+}
+
+/** Puts a service back on the member's own picture. */
+export function useClearServicePicture() {
+  return usePictureMutation((service: string) => authApi.clearServicePicture(service));
 }
 
 /**

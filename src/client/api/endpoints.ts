@@ -34,6 +34,8 @@ import type {
   LoginInput,
   LoginResumption,
   LogoutRequestInfo,
+  ProfilePictures,
+  SetPictureInput,
   SignInResult,
   SignUpInput,
   User,
@@ -181,6 +183,44 @@ export const authApi = {
       if (error instanceof ApiRequestError && error.code === 'UNAUTHORIZED') return null;
       throw error;
     }
+  },
+
+  /**
+   * `GET /api/auth/me/pictures`
+   *
+   * The member's own profile picture, and each joined service's own one
+   * (`null`: that service shows the member's own).
+   * - Errors: 401 `UNAUTHORIZED` when signed out.
+   */
+  pictures(): Promise<ProfilePictures> {
+    return apiFetch('/api/auth/me/pictures');
+  },
+
+  /**
+   * `PUT /api/auth/me/picture`
+   *
+   * Sets a profile picture: a default one (`preset`) or an image the member
+   * uploaded (`fileId`, from `POST /api/files`). With `service`, only that
+   * service's; without, the member's own. A replaced upload no longer used
+   * anywhere is deleted.
+   * - Errors: 400 `VALIDATION_ERROR` (unknown preset, not an image),
+   *           403 `FORBIDDEN` (someone else's upload), 404 `NOT_FOUND`
+   *           (a service not joined, or no such file).
+   * - Returns the updated `ProfilePictures`.
+   */
+  setPicture(input: SetPictureInput): Promise<ProfilePictures> {
+    return apiFetch('/api/auth/me/picture', { method: 'PUT', body: input });
+  },
+
+  /**
+   * `DELETE /api/auth/me/picture?service=`
+   *
+   * The service shows the member's own picture again.
+   * - Errors: 404 `NOT_FOUND` for a service not joined.
+   * - Returns the updated `ProfilePictures`.
+   */
+  clearServicePicture(service: string): Promise<ProfilePictures> {
+    return apiFetch('/api/auth/me/picture', { method: 'DELETE', searchParams: { service } });
   },
 
   /**

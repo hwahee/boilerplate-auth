@@ -398,6 +398,135 @@ a {
   overflow-wrap: anywhere;
 }
 
+/* A profile picture: round, on a quiet backdrop so transparent pictures read. */
+.auth-avatar {
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border);
+  object-fit: cover;
+}
+
+.auth-avatar--md {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* Profile pictures on the account page: the member's own, then each service's. */
+.auth-pictures {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.auth-pictures__title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+}
+
+.auth-pictures__description {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.auth-pictures__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-picture {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.auth-picture__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.auth-picture__label {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-picture__hint {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.auth-picture__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* The upload button is the label of a hidden file input: show the input's focus and state on it. */
+.auth-picture__file:focus-visible + .btn {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.auth-picture__file:disabled + .btn {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-picture__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr));
+  gap: var(--space-2);
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-2);
+  overflow-y: auto;
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+}
+
+.auth-picture__preset {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: var(--space-1);
+  background: var(--color-bg);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+
+.auth-picture__preset:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+/* The picture the slot shows now. */
+.auth-picture__preset[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.auth-picture__preset:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-picture__preset img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 @media (max-width: 32rem) {
   .auth-shell {
     place-items: start stretch;
