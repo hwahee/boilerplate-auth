@@ -12,8 +12,6 @@
  */
 import type { ChatMessage, ChatRoom } from '@shared/domain/chat';
 import type { Todo, TodoListQuery } from '@shared/domain/todo';
-import type { User } from '@shared/domain/user';
-
 import type {
   AuditLogEntry,
   AuditLogRepository,
@@ -25,6 +23,7 @@ import type {
   TodoRepository,
   MembershipRepository,
   UnitOfWork,
+  UserRecord,
   UserRepository,
 } from './types';
 
@@ -33,7 +32,7 @@ type MemoryTables = Omit<MemoryStore, 'snapshot' | 'restore'>;
 
 export class MemoryStore {
   todos = new Map<string, Todo>();
-  users = new Map<string, User>();
+  users = new Map<string, UserRecord>();
   /** `${userId}\u0000${service}` → when they joined, in join order. */
   memberships = new Map<string, { userId: string; service: string; joinedAt: string }>();
   auditLogs: AuditLogEntry[] = [];
@@ -152,6 +151,12 @@ export function createMemoryUserRepository(store: MemoryStore): UserRepository {
       if (store.users.has(user.id)) return Promise.resolve(false);
       store.users.set(user.id, { ...user });
       return Promise.resolve(true);
+    },
+
+    async setPicture(id, picture) {
+      const user = store.users.get(id);
+      if (user) user.picture = picture;
+      return Promise.resolve(user !== undefined);
     },
   };
 }

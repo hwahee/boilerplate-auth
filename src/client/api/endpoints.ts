@@ -34,6 +34,7 @@ import type {
   LoginInput,
   LoginResumption,
   LogoutRequestInfo,
+  SetPictureInput,
   SignInResult,
   SignUpInput,
   User,
@@ -181,6 +182,20 @@ export const authApi = {
       if (error instanceof ApiRequestError && error.code === 'UNAUTHORIZED') return null;
       throw error;
     }
+  },
+
+  /**
+   * `PUT /api/auth/me/picture`
+   *
+   * Sets the member's profile picture: a default one (`preset`) or an image
+   * they uploaded (`fileId`, from `POST /api/files`). The upload it replaces
+   * is deleted.
+   * - Errors: 400 `VALIDATION_ERROR` (unknown preset, not an image),
+   *           403 `FORBIDDEN` (someone else's upload), 404 `NOT_FOUND` (no such file).
+   * - Returns the updated `User`.
+   */
+  setPicture(input: SetPictureInput): Promise<User> {
+    return apiFetch('/api/auth/me/picture', { method: 'PUT', body: input });
   },
 
   /**

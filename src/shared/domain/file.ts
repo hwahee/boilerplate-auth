@@ -36,7 +36,11 @@ export const UPLOAD_FIELD = 'file';
  * three characters, and never put a member's id or anything else personal in
  * it — it ends up in store paths and CDN logs.
  */
-export const FILE_PURPOSES = ['attachments'] as const;
+export const FILE_PURPOSES = [
+  'attachments',
+  /** Members' profile pictures (the member server's account page). */
+  'profile-pictures',
+] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 /** The purpose of an upload that names none. */

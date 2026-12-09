@@ -51,6 +51,7 @@ import type {
 import { AuthService } from './services/auth-service';
 import { ChatService } from './services/chat-service';
 import { FileService } from './services/file-service';
+import { ProfilePictureService } from './services/profile-picture-service';
 import { IdentityService } from './services/identity-service';
 import { TodoService } from './services/todo-service';
 import { createBlobStore, type BlobStore } from './storage';
@@ -67,6 +68,7 @@ export interface Container {
   chatGateway(): ChatGateway;
   /** Uploads: bytes in the blob store (STORAGE_DRIVER), the rest in the database. */
   fileService(): FileService;
+  profilePictureService(): ProfilePictureService;
   pubsub(): PubSub;
   /** Health probe: is the persistence layer reachable? */
   dbPing(): Promise<boolean>;
@@ -171,6 +173,7 @@ export function createContainer(
         users: userRepository(),
         auditLogs: auditLogRepository(),
         uow: unitOfWork(),
+        pictures: profilePictureService(),
       }),
   );
 
@@ -180,6 +183,7 @@ export function createContainer(
         hydra: overrides.hydra === undefined ? createHydraClient(config) : overrides.hydra,
         users: userRepository(),
         memberships: membershipRepository(),
+        pictures: profilePictureService(),
       }),
   );
 
@@ -215,12 +219,23 @@ export function createContainer(
       }),
   );
 
+  const profilePictureService = lazy(
+    () =>
+      new ProfilePictureService({
+        users: userRepository(),
+        files: fileService(),
+        config,
+        log,
+      }),
+  );
+
   return {
     config,
     log,
     todoService,
     authService,
     identityService,
+    profilePictureService,
     chatService,
     chatGateway,
     fileService,

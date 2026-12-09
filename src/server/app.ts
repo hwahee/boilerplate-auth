@@ -9,6 +9,7 @@ import type { HttpDeps } from './http/respond';
 import type { ChatSocketData } from './realtime/chat-gateway';
 import { apiFallbackRoutes } from './routes/api-fallback';
 import { authRoutes } from './routes/auth';
+import { avatarRoute } from './routes/avatars';
 import { chatMessageRoutes } from './routes/chat';
 import { fileCollectionRoutes, fileContentRoute, fileItemRoutes } from './routes/files';
 import { livenessRoute, readinessRoute, type AppState } from './routes/health';
@@ -50,6 +51,8 @@ export function buildApp(container: Container, state: AppState) {
       '/sitemap.json': sitemapRoute(deps),
       /** Uploaded files' bytes — the origin a CDN pulls from (routes/files.ts). */
       '/files/:name': fileContentRoute(container, deps),
+      /** Default profile pictures (routes/avatars.ts). */
+      '/avatars/:name': avatarRoute(deps),
       /** WebSocket endpoint: pushes `{action, todoId}` on every todo change. */
       '/ws': (req: Bun.BunRequest<'/ws'>, server: Bun.Server<SocketData>) =>
         server.upgrade(req, { data: { kind: 'todos' } })

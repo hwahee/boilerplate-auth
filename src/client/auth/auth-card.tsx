@@ -45,19 +45,25 @@ export function AuthCard({ title, headingId, subtitle, children, footer, testId 
   );
 }
 
-/** Who is signed in, as a chip: the nickname, and the id when known. */
+/** Who is signed in, as a chip: the picture when known, the nickname, and the id when known. */
 export function MemberIdentity({
   name,
   userId,
+  pictureUrl,
   testId,
 }: {
   name: string;
   userId?: string;
+  pictureUrl?: string;
   testId?: string;
 }) {
   return (
     <div className="auth-identity" data-testid={testId}>
-      <CircleUserRound aria-hidden className="auth-identity__icon" />
+      {pictureUrl === undefined ? (
+        <CircleUserRound aria-hidden className="auth-identity__icon" />
+      ) : (
+        <img className="auth-avatar auth-avatar--md" src={pictureUrl} alt="" />
+      )}
       <div>
         <p className="auth-identity__name">{name}</p>
         {userId && <p className="auth-identity__id">@{userId}</p>}

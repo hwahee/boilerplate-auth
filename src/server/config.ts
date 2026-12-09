@@ -88,6 +88,13 @@ const configValidator = toValidator(
      */
     cdnBaseUrl: s.optional(s.url()),
     /**
+     * This server's own origin as browsers and services reach it, e.g.
+     * `https://auth.hwahee.com`. Addresses handed to services (the `picture`
+     * claim) must be absolute, so it is required with Hydra outside
+     * APP_ENV=local; locally it defaults to `http://localhost:{PORT}`.
+     */
+    publicUrl: s.optional(s.url()),
+    /**
      * Ory Hydra, the OIDC provider this member server fronts (CLAUDE.md):
      * its public URL (the issuer browsers are sent to) and its admin URL
      * (reached only from src/server/identity/hydra.ts). Both or neither;
@@ -186,6 +193,7 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
       : undefined,
     uploadMaxBytes: numberOrUndefined(env.UPLOAD_MAX_BYTES),
     cdnBaseUrl: valueOrUndefined(env.CDN_BASE_URL),
+    publicUrl: valueOrUndefined(env.PUBLIC_URL),
     hydraPublicUrl: valueOrUndefined(env.HYDRA_PUBLIC_URL),
     hydraAdminUrl: valueOrUndefined(env.HYDRA_ADMIN_URL),
   });
@@ -198,6 +206,13 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
   }
   if ((config.hydraPublicUrl === undefined) !== (config.hydraAdminUrl === undefined)) {
     throw new Error('HYDRA_PUBLIC_URL and HYDRA_ADMIN_URL are set together or not at all');
+  }
+  if (config.publicUrl === undefined) {
+    if (config.appEnv === 'local') {
+      config.publicUrl = `http://localhost:${config.port}`;
+    } else if (config.hydraPublicUrl !== undefined) {
+      throw new Error('PUBLIC_URL is required with Hydra outside APP_ENV=local');
+    }
   }
   if (config.authDriver === 'dev' && config.appEnv === 'production') {
     // Anyone who knows a user id could sign in as that user.

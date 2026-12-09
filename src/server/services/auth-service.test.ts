@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 
+import { isAvatarPreset } from '@shared/domain/avatar-presets';
+
 import { ConflictError, NotFoundError, UnauthorizedError } from '../lib/errors';
 import {
   createMemoryAuditLogRepository,
@@ -18,6 +20,7 @@ beforeEach(() => {
     users: createMemoryUserRepository(store),
     auditLogs: createMemoryAuditLogRepository(store),
     uow: createMemoryUnitOfWork(store),
+    pictures: { urlOf: (ref) => Promise.resolve(`/pictures/${ref}`) },
   });
 });
 
@@ -29,13 +32,26 @@ describe('AuthService.signUp', () => {
       bio: '  Hello!  ',
     });
     expect(user).toMatchObject({ id: 'alice', displayName: 'Alice', bio: 'Hello!' });
-    expect(store.users.get('alice')).toEqual(user);
+    expect(store.users.get('alice')).toMatchObject({
+      id: 'alice',
+      displayName: 'Alice',
+      bio: 'Hello!',
+      createdAt: user.createdAt,
+    });
     expect(store.auditLogs).toHaveLength(1);
     expect(store.auditLogs[0]).toMatchObject({
       entityType: 'user',
       entityId: 'alice',
       action: 'user.created',
     });
+  });
+
+  test('a new member gets one of the default pictures', async () => {
+    const user = await service.signUp({ userId: 'alice', displayName: 'Alice' });
+    const picture = store.users.get('alice')?.picture ?? '';
+    expect(picture).toStartWith('preset:');
+    expect(isAvatarPreset(picture.slice('preset:'.length))).toBe(true);
+    expect(user.pictureUrl).toBe(`/pictures/${picture}`);
   });
 
   test('a missing or blank bio is stored as null', async () => {

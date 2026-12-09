@@ -7,6 +7,7 @@
  */
 import type { UtcIsoString } from '../time';
 import type { Appearance } from './appearance';
+import { AVATAR_PRESETS, type AvatarPreset } from './avatar-presets';
 import { s, toValidator, type Infer } from '../validation';
 
 export interface User {
@@ -16,6 +17,12 @@ export interface User {
   displayName: string;
   /** Self-introduction; `null` when the member left it out. */
   bio: string | null;
+  /**
+   * The member's profile picture: where to load it from, a path on this
+   * server or an absolute URL. Always present — a member who never chose one
+   * has the default picture assigned at random at sign-up.
+   */
+  pictureUrl: string;
   /** UTC — converted to the viewer's time zone only at the client boundary. */
   createdAt: UtcIsoString;
 }
@@ -81,6 +88,21 @@ export interface SignInResult {
   user: User;
   redirectTo: string | null;
 }
+
+/** Where a profile picture comes from: a default picture, or an image the member uploaded. */
+export type PictureSource = { preset: AvatarPreset } | { fileId: string };
+
+/**
+ * Body of `PUT /api/auth/me/picture`: a default picture, or an image the
+ * member uploaded (`POST /api/files` with purpose `profile-pictures`, by its id).
+ */
+export const setPictureValidator = toValidator(
+  s.union([
+    s.strictObject({ preset: s.enum(AVATAR_PRESETS) }),
+    s.strictObject({ fileId: s.uuid() }),
+  ]),
+);
+export type SetPictureInput = Infer<typeof setPictureValidator>;
 
 /** What `POST /api/auth/login/resume` answers. */
 export type LoginResumption =

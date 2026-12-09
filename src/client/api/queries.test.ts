@@ -6,7 +6,13 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { authKeys, replaceMe } from './queries';
 
-const ALICE: User = { id: 'alice', displayName: 'Alice', bio: null, createdAt: nowUtc() };
+const ALICE: User = {
+  id: 'alice',
+  displayName: 'Alice',
+  bio: null,
+  pictureUrl: '/avatars/fox.png',
+  createdAt: nowUtc(),
+};
 
 /** A `me` fetch that went out with the old cookie and answers only when told to. */
 function meInFlight(queryClient: QueryClient) {

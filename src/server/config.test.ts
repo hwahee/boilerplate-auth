@@ -128,3 +128,36 @@ describe('loadServerConfig — Hydra', () => {
     ).toThrow('HYDRA_PUBLIC_URL and HYDRA_ADMIN_URL are set together or not at all');
   });
 });
+
+describe('loadServerConfig — PUBLIC_URL', () => {
+  const hydra = {
+    DB_DRIVER: 'memory',
+    HYDRA_PUBLIC_URL: 'http://hydra.test',
+    HYDRA_ADMIN_URL: 'http://hydra.test:4445',
+  };
+
+  test('locally it defaults to localhost on the server’s port', () => {
+    expect(loadServerConfig({ DB_DRIVER: 'memory', PORT: '3100' }).publicUrl).toBe(
+      'http://localhost:3100',
+    );
+  });
+
+  test('with Hydra outside local it is required: services get absolute picture addresses', () => {
+    const deployed = { ...hydra, APP_ENV: 'development', STORAGE_LOCAL_DIR: '/data' };
+    expect(() => loadServerConfig(deployed)).toThrow(
+      'PUBLIC_URL is required with Hydra outside APP_ENV=local',
+    );
+    expect(
+      loadServerConfig({ ...deployed, PUBLIC_URL: 'https://auth.dev.hwahee.com' }).publicUrl,
+    ).toBe('https://auth.dev.hwahee.com');
+  });
+
+  test('without Hydra outside local it may stay unset', () => {
+    const config = loadServerConfig({
+      DB_DRIVER: 'memory',
+      APP_ENV: 'development',
+      STORAGE_LOCAL_DIR: '/data',
+    });
+    expect(config.publicUrl).toBeUndefined();
+  });
+});

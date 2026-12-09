@@ -205,6 +205,7 @@ describe('ChatService.participantFor', () => {
       id: 'alice',
       displayName: 'Alice',
       bio: null,
+      picture: 'preset:fox',
       createdAt: toUtcIso(new Date()),
     });
     const participant = await makeService().participantFor(

@@ -6,28 +6,40 @@
  * (taken → ConflictError), sign-in accepts only a registered id (unknown →
  * NotFoundError). There is no password at either step (CLAUDE.md).
  */
+import { randomAvatarPreset } from '@shared/domain/avatar-presets';
 import type { SignUpInput, User } from '@shared/domain/user';
 import { nowUtc } from '@shared/time';
 
 import { ConflictError, NotFoundError, UnauthorizedError } from '../lib/errors';
-import type { AuditLogRepository, UnitOfWork, UserRepository } from '../repositories/types';
+import type {
+  AuditLogRepository,
+  UnitOfWork,
+  UserRecord,
+  UserRepository,
+} from '../repositories/types';
+import type { ProfilePictureService } from './profile-picture-service';
 
 interface AuthServiceDeps {
   users: UserRepository;
   auditLogs: AuditLogRepository;
   uow: UnitOfWork;
+  pictures: Pick<ProfilePictureService, 'urlOf'>;
 }
 
 export class AuthService {
   constructor(private readonly deps: AuthServiceDeps) {}
 
-  /** Registers a new member. Throws ConflictError when the id is taken. */
+  /**
+   * Registers a new member, with a default picture picked at random.
+   * Throws ConflictError when the id is taken.
+   */
   async signUp(input: SignUpInput): Promise<User> {
     const bio = input.bio?.trim() ?? '';
-    const user: User = {
+    const user: UserRecord = {
       id: input.userId,
       displayName: input.displayName.trim(),
       bio: bio === '' ? null : bio,
+      picture: `preset:${randomAvatarPreset()}`,
       createdAt: nowUtc(),
     };
 
@@ -44,14 +56,14 @@ export class AuthService {
         tx,
       );
     });
-    return user;
+    return this.toUser(user);
   }
 
   /** AUTH_DRIVER=dev sign-in: a registered id alone. Throws NotFoundError otherwise. */
   async login(userId: string): Promise<User> {
     const user = await this.deps.users.findById(userId);
     if (!user) throw new NotFoundError('user', userId);
-    return user;
+    return this.toUser(user);
   }
 
   /**
@@ -63,6 +75,10 @@ export class AuthService {
     if (userId === undefined) throw new UnauthorizedError();
     const user = await this.deps.users.findById(userId);
     if (!user) throw new UnauthorizedError();
-    return user;
+    return this.toUser(user);
+  }
+
+  private async toUser({ picture, ...user }: UserRecord): Promise<User> {
+    return { ...user, pictureUrl: await this.deps.pictures.urlOf(picture) };
   }
 }

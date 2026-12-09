@@ -78,6 +78,12 @@ export const TESTID = {
     signUp: 'account.sign-up',
     user: 'account.user',
     signOut: 'account.sign-out',
+    pictures: 'account.pictures',
+    pictureError: 'account.picture.error',
+    pickPreset: 'account.picture.pick',
+    preset: (preset: string) => `account.picture.preset.${preset}`,
+    upload: 'account.picture.upload',
+    uploadInput: 'account.picture.upload-input',
   },
   todos: {
     page: 'todos.page',
