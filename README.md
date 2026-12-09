@@ -132,6 +132,7 @@ Hydra 없이 화면만 보려면 `.env`에서 `HYDRA_*`를 비웁니다. `docker
 | `AUTH_DRIVER`      | `dev`: 아이디만으로 로그인. `APP_ENV=production`이면 부팅을 거부. `none`: 로그인 없음      |
 | `HYDRA_PUBLIC_URL` | Hydra의 public URL(issuer). `HYDRA_ADMIN_URL`과 함께 두거나 함께 비움                      |
 | `HYDRA_ADMIN_URL`  | Hydra의 admin URL. 이 URL을 쓰는 코드는 `src/server/identity/hydra.ts` 하나뿐(ESLint 강제) |
+| `PUBLIC_URL`       | 이 서버의 origin. 서비스에 주는 사진 주소의 기준. 로컬 기본값 `http://localhost:{PORT}`    |
 
 Hydra 자체 설정은 로컬에선 `hydra/hydra.yml`, 배포 환경에선 같은 키를 환경 변수(`URLS_SELF_ISSUER`,
 `URLS_LOGIN`, …, `SECRETS_SYSTEM`)로 넣습니다. 로그인·동의·로그아웃 주소는 각각 이 서버의 `/login`,
