@@ -37,7 +37,7 @@ export function ProfilePictures() {
   const pictures = useProfilePictures();
   const setPicture = useSetPicture();
   const clearPicture = useClearServicePicture();
-  const uploadFile = useUploadFile();
+  const uploadFile = useUploadFile('profile-pictures');
   const [open, setOpen] = useState<string | null>(searchParams.get('service'));
 
   const busy = setPicture.isPending || clearPicture.isPending || uploadFile.isPending;

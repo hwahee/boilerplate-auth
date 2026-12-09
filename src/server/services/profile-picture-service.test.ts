@@ -33,7 +33,7 @@ function makePictures(publicUrl: string | undefined) {
 }
 
 const uploadAs = async (ownerId: string, bytes: Uint8Array<ArrayBuffer> = PNG) =>
-  (await files.upload({ name: 'me.png', bytes, ownerId })).id;
+  (await files.upload({ name: 'me.png', bytes, ownerId, purpose: 'profile-pictures' })).id;
 
 beforeEach(async () => {
   store = new MemoryStore();

@@ -11,6 +11,8 @@ import { buildApp, type SocketData } from '../app';
 import { loadServerConfig } from '../config';
 import { createContainer, type Container } from '../container';
 import { silentLogger } from '../lib/log';
+import { createMemoryBlobStore } from '../storage/memory';
+import type { BlobStore } from '../storage/types';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 
@@ -19,6 +21,17 @@ let server: Bun.Server<SocketData>;
 let baseUrl: string;
 let alice: string;
 let bob: string;
+
+/** The memory store, with the keys it was given, so tests can see which folder bytes went to. */
+const memoryBlobs = createMemoryBlobStore();
+const storedKeys: string[] = [];
+const blobs: BlobStore = {
+  ...memoryBlobs,
+  put(key, bytes, contentType) {
+    storedKeys.push(key);
+    return memoryBlobs.put(key, bytes, contentType);
+  },
+};
 
 async function signUp(userId: string): Promise<string> {
   const response = await fetch(`${baseUrl}/api/auth/sign-up`, {
@@ -37,6 +50,7 @@ async function me(cookie: string): Promise<User> {
 async function upload(cookie: string, bytes: Uint8Array<ArrayBuffer> = PNG): Promise<string> {
   const form = new FormData();
   form.set('file', new File([bytes], 'me.png'));
+  form.set('purpose', 'profile-pictures');
   const response = await fetch(`${baseUrl}/api/files`, {
     method: 'POST',
     body: form,
@@ -62,7 +76,7 @@ beforeAll(async () => {
       AUTH_DRIVER: 'dev',
       STORAGE_DRIVER: 'memory',
     }),
-    { log: silentLogger },
+    { log: silentLogger, blobs },
   );
   server = Bun.serve({ port: 0, ...buildApp(container, { shuttingDown: false }) });
   baseUrl = String(server.url).replace(/\/$/, '');
@@ -104,6 +118,7 @@ describe('PUT /api/auth/me/picture', () => {
     expect((await me(alice)).pictureUrl).toBe('/avatars/koala.png');
 
     const id = await upload(alice);
+    expect(storedKeys).toContain(`profile-pictures/${id}`);
     expect((await setPicture(alice, { fileId: id })).status).toBe(200);
     expect((await me(alice)).pictureUrl).toBe(`/files/${id}.png`);
 

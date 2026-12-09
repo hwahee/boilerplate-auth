@@ -6,6 +6,7 @@
  * (`todoKeys`, `authKeys`) so invalidation stays consistent.
  */
 import type { Page } from '@shared/api/pagination';
+import type { FilePurpose } from '@shared/domain/file';
 import type { Todo, TodoStatus } from '@shared/domain/todo';
 import type {
   ProfilePictures,
@@ -229,12 +230,13 @@ export function useDeleteTodo() {
 }
 
 /**
- * Uploads a file. There is no list of files on the server to invalidate: the
- * caller keeps the returned `StoredFile` wherever the file belongs (a post's
- * body, an avatar field).
+ * Uploads a file, for `purpose` (the folder it goes into in the store;
+ * `attachments` when left out). There is no list of files on the server to
+ * invalidate: the caller keeps the returned `StoredFile` wherever the file
+ * belongs (a post's body, an avatar field).
  */
-export function useUploadFile() {
-  return useMutation({ mutationFn: (file: File) => filesApi.upload(file) });
+export function useUploadFile(purpose?: FilePurpose) {
+  return useMutation({ mutationFn: (file: File) => filesApi.upload(file, purpose) });
 }
 
 export function useDeleteFile() {
